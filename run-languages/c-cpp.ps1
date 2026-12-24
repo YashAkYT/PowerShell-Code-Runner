@@ -251,8 +251,15 @@ else {
 
     $compiled = Invoke-RunBuild -Context $context -BuildProfile $buildProfile -ArtifactPath $artifactPath -ForceCompile:$ForceCompile -Compile {
         param($exitCodeRef)
-        & $compilerPath @compileArguments
-        $exitCodeRef.Value = $LASTEXITCODE
+        try {
+            & $compilerPath @compileArguments | Out-Host
+            $exitCodeRef.Value = $LASTEXITCODE
+        }
+        finally {
+            if (Test-Path -LiteralPath $objectPath -PathType Leaf) {
+                Remove-Item -LiteralPath $objectPath -Force -ErrorAction SilentlyContinue
+            }
+        }
     }
 }
 

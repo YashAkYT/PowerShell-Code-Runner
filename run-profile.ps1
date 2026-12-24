@@ -10,20 +10,43 @@ function run {
     $runArgs = @($args)
 
     if ($runArgs.Count -lt 1 -or [string]::IsNullOrWhiteSpace([string]$runArgs[0])) {
-        Write-Host 'Usage: run <file> [--force-compile]' -ForegroundColor Cyan
+        Write-Host 'Usage: run <file> [--force-compile] [--compiler mingw|msvc]' -ForegroundColor Cyan
         return
     }
 
     $sourceArgument = [string]$runArgs[0]
     $forceCompile = $false
+    $compilerOverride = ''
 
     for ($i = 1; $i -lt $runArgs.Count; $i++) {
-        if ([string]$runArgs[$i] -eq '--force-compile') {
+        $option = [string]$runArgs[$i]
+
+        if ($option -eq '--force-compile') {
             $forceCompile = $true
         }
+        elseif ($option -eq '--compiler') {
+            if ($i + 1 -ge $runArgs.Count) {
+                Write-Host 'Missing compiler name after --compiler. Choose mingw or msvc.' -ForegroundColor Red
+                return
+            }
+
+            $i++
+            $compilerOverride = ([string]$runArgs[$i]).ToLowerInvariant()
+            if ($compilerOverride -notin @('mingw', 'msvc')) {
+                Write-Host "Unknown C/C++ compiler: $compilerOverride. Choose mingw or msvc." -ForegroundColor Red
+                return
+            }
+        }
+        elseif ($option -match '^--compiler=(.*)$') {
+            $compilerOverride = $Matches[1].ToLowerInvariant()
+            if ($compilerOverride -notin @('mingw', 'msvc')) {
+                Write-Host "Unknown C/C++ compiler: $compilerOverride. Choose mingw or msvc." -ForegroundColor Red
+                return
+            }
+        }
         else {
-            Write-Host "Unknown option: $($runArgs[$i])" -ForegroundColor Red
-            Write-Host 'Supported option: --force-compile' -ForegroundColor DarkGray
+            Write-Host "Unknown option: $option" -ForegroundColor Red
+            Write-Host 'Supported options: --force-compile, --compiler mingw|msvc' -ForegroundColor DarkGray
             return
         }
     }
@@ -51,11 +74,21 @@ function run {
         return
     }
 
+    if ($compilerOverride -and $extension -notin @('.c', '.cpp')) {
+        Write-Host '--compiler can only be used with .c and .cpp files.' -ForegroundColor Red
+        return
+    }
+
     $runnerPath = Join-Path $script:RunLanguagesDirectory $runnerName
     if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) {
         Write-Host "Language runner not found: $runnerPath" -ForegroundColor Red
         return
     }
 
-    & $runnerPath -SourcePath $sourcePath -ForceCompile:$forceCompile
+    if ($runnerName -eq 'c-cpp.ps1') {
+        & $runnerPath -SourcePath $sourcePath -ForceCompile:$forceCompile -Compiler $compilerOverride
+    }
+    else {
+        & $runnerPath -SourcePath $sourcePath -ForceCompile:$forceCompile
+    }
 }

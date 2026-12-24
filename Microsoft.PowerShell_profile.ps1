@@ -715,7 +715,7 @@ function vbitrate {
 }
 
 
-. "C:\Users\aksha\OneDrive\Documents\PowerShell\run-profile.ps1"
+. (Join-Path $PSScriptRoot 'run-profile.ps1')
 
 
 
